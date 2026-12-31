@@ -1,16 +1,13 @@
 ---
 company: IPVCE Vladimir Ilich Lenin
+location: La Habana, Cuba
 level: Bachillerato
 startdate: Nov 2020
 enddate: Oct 2023
-achivements: 
-    - Miembro de la Preseleccion Nacional de Matemáticas (2023)
-    - Miembro de la Preseleccion Nacional de Matemáticas (2022) 
-    - Mención internacional en la Olimpiada de Geometría Iraní.
-
-
+order: 3
+achivements:
+  - 'Miembro de la Preselección Nacional de Matemáticas (2022, 2023).'
+  - 'Medalla de Bronce, Olimpiada Iraní de Geometría (IGO 2020).'
 ---
 
-
-
-Lorem ipsum dolor sit amet consectetur adipisicing elit. Amet quod quis delectus voluptatibus sunt rerum adipisci dicta quos eveniet alias. Omnis impedit ullam, quasi accusamus facilis amet repellendus dicta necessitatibus?Lorem ipsum dolor sit amet consectetur, adipisicing elit. Quam aspernatur inventore corporis repellendus quibusdam temporibus modi. Suscipit perspiciatis dicta ipsam deserunt, rerum nihil beatae voluptatibus doloribus autem quas ducimus corrupti. Lorem ipsum, dolor sit amet consectetur adipisicing elit. Fugit, officia placeat fugiat dolore asperiores ex rerum voluptatem aliquam eveniet incidunt alias dolorum possimus similique molestias non nemo praesentium! Iste, facere.
+Etapa enfocada en matemáticas avanzadas y resolución competitiva de problemas en el IPVCE Vladimir Ilich Lenin, integrando la Preselección Nacional de Matemáticas y obteniendo reconocimiento en olimpiadas internacionales.

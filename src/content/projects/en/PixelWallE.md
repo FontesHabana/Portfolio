@@ -14,6 +14,7 @@ gallery:
     - /assets/pixel03.webp
     - /assets/pixel04.webp
 main: false
+order: 8
 link: Pixelwalle
 ---
 

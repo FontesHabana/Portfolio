@@ -13,7 +13,8 @@ gallery:
     - /assets/arcane02.webp
     - /assets/arcane03.webp
     - /assets/arcane04.webp
-main: false
+main: true
+order: 4
 link: Arcanelab
 
 ---

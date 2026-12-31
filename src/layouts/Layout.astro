@@ -1,117 +1,523 @@
 ---
-// 1. Importar las transiciones de Astro
 import { ClientRouter } from 'astro:transitions';
-import '../styles/global.css'; // Asumiendo que crearás este archivo
-// Supports weights 400-900
-import '@fontsource-variable/playfair-display';
-// Supports weights 100-900
-import '@fontsource-variable/inter';
-import Header from '../components/Header.astro';
+import '../styles/global.css';
+import { profile } from '../data/profile';
+import { type Lang } from '../i18n/ui';
+import { getAlternateLangUrl, getLocalizedPath, useTranslations } from '../i18n/utils';
 
-import Dropdown from "../components/DropDown.jsx";
-
-// 2. Definir las Props (para cambiar el título de cada página)
 interface Props {
-	title: string;
-    lang?: string;
+  title?: string;
+  description?: string;
+  lang: Lang;
+  cwd?: string;
+  showReplay?: boolean;
 }
 
+const {
+  lang,
+  cwd = '~',
+  showReplay = false,
+  title,
+  description,
+} = Astro.props;
 
+const t = useTranslations(lang);
+const pageTitle = title ? `${title} — ${profile.terminal.user}@${profile.terminal.host}` : t('metaTitle');
+const pageDescription = description ?? t('metaDescription');
+const altLangUrl = getAlternateLangUrl(Astro.url.pathname, lang);
+const homeUrl = getLocalizedPath('/', lang);
+const currentYear = new Date().getFullYear();
 
-const { title, lang = "es" } = Astro.props;
-
-
-
-
-
-
-import { getLangFromUrl, useTranslations } from '../i18n/utils';
-
-const langu = getLangFromUrl(Astro.url);
-const t = useTranslations(langu);
-
-// 1. Asegúrate de definir esta variable
-const currentPath = Astro.url.pathname; 
-
-const labels = {
-  menuOpen: t('menuOpen'),
-  menuClose: t('menuClose'),
-  navInicio: t('navInicio'),
-  navSobreMi: t('navSobreMi'),
-  navProyectos: t('navProyectos'),
-  navContacto: t('navContacto'),
-};
-
-
-
+const navLinks = [
+  { label: t('navWhoami'), href: `${homeUrl}#whoami`, icon: 'usr' },
+  { label: t('navProjects'), href: `${homeUrl}#projects`, icon: 'dir' },
+  { label: t('navWriting'), href: `${homeUrl}#substack`, icon: 'rss' },
+  { label: t('navSocials'), href: `${homeUrl}#socials`, icon: 'net' },
+  { label: t('navStack'), href: `${homeUrl}#stack`, icon: 'cfg' },
+  { label: t('navExperience'), href: `${homeUrl}#experience`, icon: 'git' },
+  { label: t('navEducation'), href: `${homeUrl}#education`, icon: 'edu' },
+  { label: t('navContact'), href: `${homeUrl}#contact`, icon: 'sh' },
+  { label: t('navShell'), href: `${homeUrl}#shell`, icon: 'tty' },
+];
 ---
+
 <!doctype html>
 <html lang={lang}>
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/assets/firma.webp" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>{title}</title>
-		
-        <!-- Activa las transiciones automáticas entre páginas -->
-        <ClientRouter />
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070e12" />
+    <meta name="description" content={pageDescription} />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="icon" type="image/webp" href={profile.favicon} />
+    <title>{pageTitle}</title>
+    <ClientRouter />
+  </head>
 
-        <!-- Script para evitar el parpadeo blanco en Modo Oscuro -->
-        <script is:inline>
-            const theme = (() => {
-                if (typeof localStorage !== 'undefined' && localStorage.getItem('theme')) {
-                   return 'light';
-                }
-                if (window.matchMedia('(prefers-color-scheme: light)').matches) {
-                    return 'light';
-                }
-                return 'light';
-            })();
-          
-            if (theme === 'light') {
-                document.documentElement.classList.remove('light');
-            } else {
-                document.documentElement.classList.add('light');
-            }
-        </script>
-	</head>
-    
-	<body >
-		<nav class="fixed top-0 right-0 w-full justify-end z-50 flex p-6">
-    <Dropdown 
-  client:load 
-  lang={langu} 
-  t={labels} 
-  currentPath={currentPath} 
-/>
-  </nav>
-        
+  <body class="text-slate-ink selection:bg-santorini-orange/25 selection:text-slate-ink">
+    <div class="mx-auto w-full max-w-6xl px-3 sm:px-6 lg:px-8 pt-4 sm:pt-7 pb-10 sm:pb-14">
+      <!-- Floating Top Control Bar (inspired by apiad.net) -->
+      <header class="sticky top-3 z-40 mb-3.5 sm:mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Left Pill: Directory / Section Popover Trigger -->
+          <div class="flex items-center gap-2">
+            <button
+              id="nav-popover-trigger"
+              type="button"
+              popovertarget="nav-popover"
+              class="term-glass-pill inline-flex items-center gap-2 rounded-full border border-aegean-border-hi/80 px-3.5 py-1.5 text-xs sm:text-[13px] text-slate-ink hover:border-santorini-blue/70 hover:bg-aegean-surface/80 transition-colors cursor-pointer"
+            >
+              <span class="size-2 rounded-full bg-santorini-blue"></span>
+              <span class="font-medium tracking-tight">{cwd === '~' ? '~/' : cwd}</span>
+              <span class="text-slate-muted text-[10px]">▸</span>
+            </button>
 
-        <main>
-            <!-- El SLOT es donde se inyectará el contenido de cada página -->
-            <slot /> 
+            <nav
+              id="nav-popover"
+              popover="auto"
+              aria-label={t('navAria')}
+            >
+              <div class="p-2">
+                <div class="px-2.5 py-1.5 text-[11px] text-slate-muted border-b border-aegean-border mb-1.5 flex items-center justify-between">
+                  <span>{profile.terminal.user}@{profile.terminal.host}</span>
+                  <span class="text-santorini-blue">{cwd === '~' ? '~/' : cwd}</span>
+                </div>
+                {cwd !== '~' && (
+                  <a
+                    href={homeUrl}
+                    data-popover-link
+                    class="flex items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-xs text-santorini-orange hover:bg-aegean-surface transition-colors mb-1"
+                  >
+                    <span>← cd ~</span>
+                    <span class="text-[10px] text-slate-muted">root</span>
+                  </a>
+                )}
+                <ul class="space-y-0.5">
+                  {navLinks.map((item) => (
+                    <li>
+                      <a
+                        href={item.href}
+                        data-popover-link
+                        class="flex items-center justify-between gap-4 rounded-lg px-2.5 py-1.5 text-xs text-slate-body hover:text-slate-ink hover:bg-aegean-surface transition-colors group"
+                      >
+                        <span class="flex items-center gap-2">
+                          <span class="text-santorini-blue/80 group-hover:text-santorini-orange transition-colors">$</span>
+                          <span>{item.label}</span>
+                        </span>
+                        <span class="text-[10px] text-slate-muted/80">{item.icon}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </nav>
+          </div>
+
+          <!-- Right Pill: Replay / Skip + Language + Dark Easter-Egg Toggle -->
+          <div class="term-glass-pill inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-aegean-border-hi/80 px-2.5 sm:px-3 py-1.5 text-xs text-slate-body">
+            {showReplay && (
+              <>
+                <button
+                  id="term-replay-btn"
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 hover:text-santorini-orange hover:bg-aegean-surface transition-colors cursor-pointer"
+                  title={t('replay')}
+                >
+                  <span aria-hidden="true">↻</span>
+                  <span class="hidden sm:inline">{t('replay')}</span>
+                </button>
+                <span class="text-aegean-border select-none" aria-hidden="true">|</span>
+                <button
+                  id="term-skip-btn"
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 hover:text-santorini-blue hover:bg-aegean-surface transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none"
+                  title={t('skip')}
+                >
+                  <span aria-hidden="true">»</span>
+                  <span class="hidden sm:inline">{t('skip')}</span>
+                </button>
+                <span class="text-aegean-border select-none" aria-hidden="true">|</span>
+              </>
+            )}
+
+            <a
+              href={altLangUrl}
+              class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-slate-ink hover:text-santorini-blue hover:bg-aegean-surface transition-colors"
+              title={lang === 'en' ? 'Cambiar a Español' : 'Switch to English'}
+            >
+              <span class={lang === 'en' ? 'text-santorini-orange' : 'text-slate-muted'}>EN</span>
+              <span class="text-slate-muted">/</span>
+              <span class={lang === 'es' ? 'text-santorini-orange' : 'text-slate-muted'}>ES</span>
+            </a>
+
+            <span class="text-aegean-border select-none" aria-hidden="true">|</span>
+
+            <!-- Dark Mode Switch (Easter Egg: refuses light mode) -->
+            <button
+              id="theme-easter-egg"
+              type="button"
+              role="switch"
+              aria-checked="true"
+              aria-label={t('darkSwitchAria')}
+              class="inline-flex items-center gap-2 rounded-full pl-1 pr-2 py-0.5 hover:text-slate-ink transition-colors cursor-pointer"
+            >
+              <span
+                id="theme-switch-track"
+                class="relative inline-flex h-4 w-7 items-center rounded-full border border-santorini-blue/45 bg-aegean-surface transition-colors"
+              >
+                <span
+                  id="theme-switch-thumb"
+                  class="inline-block size-2.5 translate-x-0.5 rounded-full bg-santorini-blue transition-transform duration-200"
+                ></span>
+              </span>
+              <span class="text-[11px] sm:text-xs text-slate-ink">{t('darkLabel')}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Easter-Egg Toast Banner -->
+        <div
+          id="light-bug-toast"
+          role="status"
+          aria-live="polite"
+          class="pointer-events-none mt-2 flex justify-end opacity-0 -translate-y-1 transition-all duration-200"
+        >
+          <div class="inline-flex items-center gap-2 rounded-lg border border-santorini-orange/45 bg-aegean-window/95 px-3 py-1.5 text-xs shadow-xl shadow-black/60 backdrop-blur-md">
+            <span class="text-santorini-orange font-semibold">err:</span>
+            <span class="text-slate-ink">{t('lightBugToast')}</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Rounded Terminal Window (Frosted Glass) -->
+      <div class="term-glass-window rounded-2xl border border-aegean-border overflow-hidden">
+        <!-- Window Title Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-aegean-border bg-aegean-surface/50 px-4 sm:px-6 py-3 text-xs">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+              <span class="size-2.5 rounded-full bg-[#d96c63]/85"></span>
+              <span class="size-2.5 rounded-full bg-[#d9a25f]/85"></span>
+              <span class="size-2.5 rounded-full bg-[#63b98d]/85"></span>
+            </div>
+            <span class="truncate text-slate-body">
+              <span class="text-slate-ink font-medium">{profile.terminal.user}@{profile.terminal.host}</span><span class="text-slate-muted">:</span>
+              <span class="text-santorini-blue">{cwd}</span>
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2 text-[11px] sm:text-xs text-slate-muted shrink-0">
+            <span class="text-slate-body">{profile.terminal.location}</span>
+            <span aria-hidden="true">·</span>
+            <time id="paphos-clock" class="tabular-nums text-slate-body" datetime="">--:--:--</time>
+            <span aria-hidden="true">·</span>
+            <span class="inline-flex items-center gap-1.5 text-santorini-online">
+              <span class="size-1.5 rounded-full bg-santorini-online"></span>
+              <span>{t('online')}</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Terminal Body -->
+        <main class="px-5 sm:px-9 lg:px-12 py-7 sm:py-10">
+          <slot />
         </main>
 
+        <!-- Terminal Status Footer -->
+        <footer class="border-t border-aegean-border bg-aegean-surface/30 px-5 sm:px-9 lg:px-12 py-4 text-[11px] sm:text-xs text-slate-muted">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span class="text-slate-body whitespace-nowrap">© {currentYear} {profile.name}</span>
+              <span class="hidden sm:inline text-aegean-border-hi">·</span>
+              <span class="whitespace-nowrap">{t('footerBuilt')}</span>
+            </div>
+            <div class="flex items-center gap-3.5 shrink-0">
+              {profile.socials.map((s) => (
+                <a
+                  href={s.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="whitespace-nowrap hover:text-santorini-orange transition-colors"
+                >
+                  {s.name.toLowerCase()}
+                </a>
+              ))}
+            </div>
+          </div>
+        </footer>
+      </div>
+    </div>
 
-	</body>
+    <script is:inline define:vars={{ timezone: profile.terminal.timezone }}>
+      (() => {
+        let clockInterval = null;
+        let toastTimer = null;
+        let typingRunId = 0;
+        let scrollObserver = null;
+        let typingQueue = [];
+        let isProcessingQueue = false;
+
+        function updateClock() {
+          const el = document.getElementById('paphos-clock');
+          if (!el) return;
+          const now = new Date();
+          try {
+            const formatted = new Intl.DateTimeFormat('en-GB', {
+              timeZone: timezone,
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+              hour12: false,
+            }).format(now);
+            el.textContent = formatted;
+            el.setAttribute('datetime', now.toISOString());
+          } catch {
+            el.textContent = now.toTimeString().slice(0, 8);
+          }
+        }
+
+        function triggerLightBug() {
+          const btn = document.getElementById('theme-easter-egg');
+          const thumb = document.getElementById('theme-switch-thumb');
+          const track = document.getElementById('theme-switch-track');
+          const toast = document.getElementById('light-bug-toast');
+
+          if (thumb && track) {
+            thumb.classList.add('translate-x-3.5', '!bg-santorini-orange');
+            track.classList.add('!border-santorini-orange/70');
+            setTimeout(() => {
+              thumb.classList.remove('translate-x-3.5', '!bg-santorini-orange');
+              track.classList.remove('!border-santorini-orange/70');
+            }, 260);
+          }
+
+          if (btn) {
+            btn.classList.remove('animate-bug-reject');
+            void btn.offsetWidth;
+            btn.classList.add('animate-bug-reject');
+          }
+
+          if (toast) {
+            toast.classList.remove('opacity-0', '-translate-y-1');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+              toast.classList.add('opacity-0', '-translate-y-1');
+              toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 3200);
+          }
+        }
+
+        window.__triggerLightBug = triggerLightBug;
+
+        function updateSkipButtonState() {
+          const skipBtn = document.getElementById('term-skip-btn');
+          if (!skipBtn) return;
+          const hasUnfinished = Boolean(
+            document.querySelector('.term-block[data-term-state="pending"], .term-block[data-term-state="typing"]')
+          );
+          skipBtn.disabled = !hasUnfinished;
+          if (!hasUnfinished && document.activeElement === skipBtn) {
+            skipBtn.blur();
+          }
+        }
+
+        function revealAllBlocksImmediately() {
+          typingRunId++;
+          typingQueue = [];
+          isProcessingQueue = false;
+          if (scrollObserver) {
+            scrollObserver.disconnect();
+            scrollObserver = null;
+          }
+          document.querySelectorAll('.term-typing-caret').forEach((el) => el.remove());
+          document.querySelectorAll('.term-block').forEach((block) => {
+            block.setAttribute('data-term-state', 'done');
+            const cmdEl = block.querySelector('.term-cmd[data-cmd]');
+            if (cmdEl) {
+              cmdEl.textContent = cmdEl.getAttribute('data-cmd') || '';
+            }
+          });
+          updateSkipButtonState();
+        }
+
+        async function processTypingQueue(runId) {
+          if (isProcessingQueue) return;
+          isProcessingQueue = true;
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+          while (typingQueue.length > 0 && runId === typingRunId) {
+            const block = typingQueue.shift();
+            if (!block || block.getAttribute('data-term-state') !== 'pending') continue;
+
+            const cmdEl = block.querySelector('.term-cmd[data-cmd]');
+            const fullCmd = cmdEl?.getAttribute('data-cmd') || '';
+            block.setAttribute('data-term-state', 'typing');
+
+            if (cmdEl && fullCmd) {
+              const caret = document.createElement('span');
+              caret.className = 'term-cursor term-typing-caret ml-0.5';
+              cmdEl.after(caret);
+
+              const charDelay = fullCmd.length > 24 ? 14 : 22;
+              for (let c = 1; c <= fullCmd.length; c++) {
+                if (runId !== typingRunId) {
+                  caret.remove();
+                  isProcessingQueue = false;
+                  return;
+                }
+                cmdEl.textContent = fullCmd.slice(0, c);
+                await sleep(charDelay);
+              }
+              await sleep(75);
+              caret.remove();
+            }
+
+            if (runId !== typingRunId) {
+              isProcessingQueue = false;
+              return;
+            }
+            block.setAttribute('data-term-state', 'done');
+            updateSkipButtonState();
+            await sleep(50);
+          }
+
+          isProcessingQueue = false;
+          updateSkipButtonState();
+        }
+
+        function enqueueBlock(block, runId) {
+          if (!block || block.getAttribute('data-term-state') !== 'pending') return;
+          if (!typingQueue.includes(block)) {
+            typingQueue.push(block);
+          }
+          processTypingQueue(runId);
+        }
+
+        function initScrollTyping(forceReplay = false) {
+          const blocks = Array.from(document.querySelectorAll('.term-block'));
+          if (blocks.length === 0) return;
+
+          if (scrollObserver) {
+            scrollObserver.disconnect();
+            scrollObserver = null;
+          }
+
+          const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (prefersReduced) {
+            revealAllBlocksImmediately();
+            return;
+          }
+
+          const myRun = ++typingRunId;
+          typingQueue = [];
+          isProcessingQueue = false;
+          document.querySelectorAll('.term-typing-caret').forEach((el) => el.remove());
+
+          if (forceReplay) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+
+          // Mark every command block as pending and clear command text until scrolled into view
+          blocks.forEach((block) => {
+            const cmdEl = block.querySelector('.term-cmd[data-cmd]');
+            if (cmdEl) {
+              block.setAttribute('data-term-state', 'pending');
+              cmdEl.textContent = '';
+            } else {
+              block.setAttribute('data-term-state', 'done');
+            }
+          });
+
+          updateSkipButtonState();
+
+          if (!('IntersectionObserver' in window)) {
+            revealAllBlocksImmediately();
+            return;
+          }
+
+          scrollObserver = new IntersectionObserver(
+            (entries) => {
+              // Sort intersecting entries in DOM top-to-bottom order
+              const visible = entries
+                .filter((entry) => entry.isIntersecting)
+                .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+
+              visible.forEach((entry) => {
+                scrollObserver?.unobserve(entry.target);
+                enqueueBlock(entry.target, myRun);
+              });
+            },
+            {
+              root: null,
+              rootMargin: '0px 0px -8% 0px',
+              threshold: 0.05,
+            }
+          );
+
+          blocks.forEach((block) => {
+            if (block.getAttribute('data-term-state') === 'pending') {
+              scrollObserver.observe(block);
+            }
+          });
+        }
+
+        window.__replayTerminal = () => initScrollTyping(true);
+        window.__skipTerminal = revealAllBlocksImmediately;
+        window.__revealSection = (id) => {
+          const el = document.getElementById(id);
+          if (el && el.classList.contains('term-block') && el.getAttribute('data-term-state') === 'pending') {
+            scrollObserver?.unobserve(el);
+            enqueueBlock(el, typingRunId);
+          }
+        };
+
+        function initTerminalChrome() {
+          if (clockInterval) clearInterval(clockInterval);
+          updateClock();
+          clockInterval = setInterval(updateClock, 1000);
+
+          const easterEggBtn = document.getElementById('theme-easter-egg');
+          if (easterEggBtn && !easterEggBtn.dataset.bound) {
+            easterEggBtn.dataset.bound = '1';
+            easterEggBtn.addEventListener('click', triggerLightBug);
+          }
+
+          const replayBtn = document.getElementById('term-replay-btn');
+          if (replayBtn && !replayBtn.dataset.bound) {
+            replayBtn.dataset.bound = '1';
+            replayBtn.addEventListener('click', () => initScrollTyping(true));
+          }
+
+          const skipBtn = document.getElementById('term-skip-btn');
+          if (skipBtn && !skipBtn.dataset.bound) {
+            skipBtn.dataset.bound = '1';
+            skipBtn.addEventListener('click', revealAllBlocksImmediately);
+          }
+
+          const popover = document.getElementById('nav-popover');
+          if (popover) {
+            popover.querySelectorAll('[data-popover-link]').forEach((link) => {
+              if (!link.dataset.bound) {
+                link.dataset.bound = '1';
+                link.addEventListener('click', () => {
+                  const hash = link.getAttribute('href')?.split('#')[1];
+                  if (hash && typeof window.__revealSection === 'function') {
+                    window.__revealSection(hash);
+                  }
+                  if (typeof popover.hidePopover === 'function' && popover.matches(':popover-open')) {
+                    popover.hidePopover();
+                  }
+                });
+              }
+            });
+          }
+
+          initScrollTyping(false);
+        }
+
+        document.addEventListener('astro:page-load', initTerminalChrome);
+      })();
+    </script>
+  </body>
 </html>
-
-<style is:global>
-html{
-    font-family: system-ui,  sans-serif;
-    
-}
-body{
-    
-    justify-content: center;
-}
-
-.display{
-    font-family: "Playfair Display Variable", serif;
-}
-.inter{
-    font-family: "Inter Variable", sans-serif;
-}
-
-</style>

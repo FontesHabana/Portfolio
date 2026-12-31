@@ -1,0 +1,18 @@
+---
+interface Props {
+  command: string;
+  comment?: string;
+}
+
+const { command, comment } = Astro.props;
+---
+
+<div class="mb-5">
+  <div class="term-prompt-row flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm sm:text-[15px] font-medium">
+    <span class="text-santorini-blue select-none font-bold" aria-hidden="true">$</span>
+    <span class="term-cmd text-santorini-orange tracking-tight" data-cmd={command}>{command}</span>
+  </div>
+  {comment && (
+    <p class="term-comment mt-1 text-xs text-slate-muted">{comment}</p>
+  )}
+</div>

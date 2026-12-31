@@ -15,6 +15,7 @@ gallery:
     - /assets/alterna03.webp
     - /assets/alterna04.webp
 main: true
+order: 1
 link: AlternaWorld
 ---
 

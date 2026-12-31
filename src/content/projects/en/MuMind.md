@@ -14,7 +14,8 @@ gallery:
     - /assets/muMind02.webp
     - /assets/muMind03.webp
     - /assets/muMind04.webp
-main: true
+main: false
+order: 7
 link: MuMind
 ---
 

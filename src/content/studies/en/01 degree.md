@@ -1,13 +1,14 @@
 ---
 company: University of Havana
-level: B.S. in Computer Science
-startdate: Sept 2024
-enddate: Present
-achivements: 
-    - ICPC Regional Qualifier Competitor
-    - 2024 Scientific Workshop, Outstanding Award, "When the Model Imagines Everything Crime Solving with LLMs."
-    - 2024 Scientific Workshop, Outstanding Award, "Representing Mathematical Conjectures through Range Concatenation Languages."
-    - Undergraduate Teaching Assistant
+location: Havana, Cuba
+level: Bachelor of Science in Computer Science (Completed 2 Academic Years)
+startdate: Sep 2024
+enddate: Sep 2026
+order: 2
+achivements:
+  - 'Relevant Coursework: Ordinary Differential Equations, Numerical Methods, Advanced Data Structures & Algorithms, Mathematical Analysis, Linear Algebra, Discrete Math, Logic, Intensive Competitive Programming.'
+  - 'Outstanding Award, Student Scientific Conference UH (2025): "When the Model Imagines Everything: Crime Solving with LLMs" & "Mathematical Conjectures via Range Concatenation Grammars".'
+  - 'Winner, GitHub "For the Love of Code" Hackathon (2025) & ICPC Regional Qualifier Competitor.'
 ---
 
-My education at the University of Havana focuses on building a solid foundation in algorithms, logic, and software architecture. Beyond academics, my time at the faculty is defined by active participation in the complex problem-solving and research ecosystem. My approach combines scientific rigor with a practical ability to tackle technological challenges from their foundations.
+Completed two academic years of Computer Science at the University of Havana, building a strong theoretical and practical foundation in algorithms, mathematical logic, numerical analysis, and software architecture, alongside active research and teaching assistance.

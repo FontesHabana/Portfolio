@@ -14,6 +14,7 @@ gallery:
     - /assets/sagrada03.webp
     - /assets/sagrada04.webp
 main: false
+order: 10
 link: Sagrada
 ---
 

@@ -1,17 +1,13 @@
 ---
-company: AlternaWorld
-position: Web & Data Developer
+company: Alterna World S.L.
+location: Madrid, España
+position: Desarrollador Frontend
 startdate: May 2025
-enddate: Actualidad
-achivements: 
-    - Desarrollo Web.
-    - Optimización de procesos. 
-    - Asistente de producción.
-
-
+enddate: Jun 2026
+order: 2
+achivements:
+  - Desarrollé una plataforma web B2B de alto impacto para Cubana de Aviación presentada en ITB Berlin 2026.
+  - Construí y desplegué arquitecturas frontend escalables y accesibles para ampliar el alcance digital corporativo.
 ---
 
-
-
-Responsable del ecosistema digital de AlternaWorld, cubriendo desde el desarrollo hasta la infraestructura técnica. Mi labor abarca la creación y mantenimiento de la plataforma web corporativa, junto con el desarrollo de herramientas personalizadas para la optimización de datos.
-Además de la gestión técnica del sitio, aseguro la continuidad operativa de la empresa mediante el soporte técnico especializado y la resolución de incidencias informáticas, garantizando un entorno digital estable y eficiente.
+Responsable del desarrollo de plataformas web corporativas y soluciones frontend accesibles y escalables, destacando la plataforma web B2B para Cubana de Aviación exhibida en la feria internacional ITB Berlin 2026.

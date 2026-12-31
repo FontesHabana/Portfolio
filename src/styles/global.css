@@ -1,9 +1,262 @@
 @import "tailwindcss";
-.no-scrollbar{
-    scrollbar-width: none;
-    -ms-overflow-style: none;
+@import "@fontsource-variable/jetbrains-mono";
+
+@theme {
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Neutral dark graphite tokens harmonized with subtle blue-green glass backdrop */
+  --color-aegean-void: #070e12;
+  --color-aegean-canvas: #0b1419;
+  --color-aegean-window: #0e171c;
+  --color-aegean-surface: #142026;
+  --color-aegean-elevated: #1a2930;
+  --color-aegean-border: rgba(186, 224, 232, 0.11);
+  --color-aegean-border-hi: rgba(186, 224, 232, 0.2);
+
+  --color-slate-ink: #e8eef2;
+  --color-slate-body: #a4b3bc;
+  --color-slate-muted: #6f808b;
+
+  --color-santorini-blue: #7ea8d6;
+  --color-santorini-sky: #9abde3;
+  --color-santorini-orange: #d98c5f;
+  --color-santorini-amber: #e6a47c;
+  --color-santorini-online: #63b98d;
 }
 
-.no-scrollbar::-webkit-scrollbar{
-    display: none;
+:root {
+  color-scheme: dark;
+  --scrollbar-track: #070e12;
+  --scrollbar-thumb: #243840;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  accent-color: var(--color-santorini-orange);
+}
+
+@supports not (scrollbar-color: auto) {
+  :root {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+    border: 2px solid var(--scrollbar-track);
+  }
+}
+
+html {
+  font-family: var(--font-mono);
+  background-color: var(--color-aegean-void);
+  color: var(--color-slate-ink);
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  min-height: 100dvh;
+  background-color: var(--color-aegean-void);
+  background-image:
+    radial-gradient(ellipse 72% 52% at 14% 8%, rgba(20, 128, 134, 0.26), transparent 62%),
+    radial-gradient(ellipse 68% 48% at 86% 14%, rgba(30, 88, 138, 0.24), transparent 62%),
+    radial-gradient(ellipse 62% 50% at 52% 96%, rgba(16, 108, 114, 0.2), transparent 65%),
+    linear-gradient(160deg, #071115 0%, #09151c 48%, #071014 100%);
+  background-attachment: fixed;
+}
+
+/* Subtle frosted glass terminal surfaces */
+.term-glass-window {
+  background-color: rgba(13, 21, 26, 0.72);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  box-shadow:
+    0 24px 70px rgba(2, 8, 12, 0.62),
+    inset 0 1px 0 rgba(210, 240, 246, 0.08);
+}
+
+.term-glass-pill {
+  background-color: rgba(11, 19, 24, 0.8);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow:
+    0 12px 32px rgba(2, 8, 12, 0.48),
+    inset 0 1px 0 rgba(210, 240, 246, 0.08);
+}
+
+::selection {
+  background-color: rgba(217, 140, 95, 0.24);
+  color: var(--color-slate-ink);
+}
+
+/* Crisp neutral terminal horizontal divider (apiad.net style) */
+.term-rule {
+  border: 0;
+  height: 1px;
+  background-color: var(--color-aegean-border);
+  margin: 2.25rem 0;
+}
+
+/* Blinking terminal cursor */
+@keyframes term-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.term-cursor {
+  display: inline-block;
+  width: 0.55em;
+  height: 1.05em;
+  vertical-align: -0.15em;
+  background-color: var(--color-santorini-orange);
+  animation: term-blink 1.05s steps(1, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .term-cursor {
+    animation: none;
+    opacity: 0.85;
+  }
+}
+
+/* Easter-egg shake animation when attempting light mode */
+@keyframes bug-reject {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  45% { transform: translateX(4px); }
+  70% { transform: translateX(-2px); }
+  85% { transform: translateX(2px); }
+}
+
+.animate-bug-reject {
+  animation: bug-reject 0.36s ease-in-out;
+}
+
+/* Scroll-triggered terminal typing states */
+.term-block {
+  transition: opacity 0.24s ease-out;
+}
+
+.term-block[data-term-state="pending"] .term-output,
+.term-block[data-term-state="typing"] .term-output {
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+}
+
+.term-block[data-term-state="pending"] .term-comment,
+.term-block[data-term-state="typing"] .term-comment {
+  opacity: 0;
+}
+
+.term-block[data-term-state="pending"] .term-prompt-row {
+  opacity: 0.35;
+}
+
+.term-prompt-row {
+  transition: opacity 0.2s ease-out;
+}
+
+.term-comment {
+  transition: opacity 0.22s ease-out;
+}
+
+.term-output {
+  transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+}
+
+/* Native Popover directory menu with anchor positioning progressive enhancement */
+#nav-popover-trigger {
+  anchor-name: --nav-dir-trigger;
+}
+
+[popover]#nav-popover {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-aegean-border-hi);
+  border-radius: 0.75rem;
+  background-color: rgba(12, 21, 26, 0.9);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  color: var(--color-slate-ink);
+  box-shadow: 0 20px 45px rgba(2, 8, 12, 0.65);
+  min-width: 15.5rem;
+}
+
+@supports (position-area: block-end) {
+  [popover]#nav-popover {
+    inset: auto;
+    position-anchor: --nav-dir-trigger;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    margin-top: 0.5rem;
+  }
+}
+
+@supports not (position-area: block-end) {
+  [popover]#nav-popover {
+    position: fixed;
+    top: 4.25rem;
+    left: 1rem;
+    inset-inline-end: auto;
+    inset-block-end: auto;
+  }
+}
+
+/* Native modal dialog (Lightbox) scroll containment per Modern Web Guidance */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(5, 6, 8, 0.88);
+  backdrop-filter: blur(8px);
+}
+
+/* Markdown prose inside project README */
+.term-prose p {
+  margin-bottom: 1rem;
+  line-height: 1.75;
+  color: var(--color-slate-body);
+}
+
+.term-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.term-prose strong {
+  color: var(--color-slate-ink);
+  font-weight: 600;
+}
+
+.term-prose code {
+  border-radius: 0.25rem;
+  border: 1px solid var(--color-aegean-border);
+  background-color: var(--color-aegean-surface);
+  padding: 0.08rem 0.35rem;
+  font-size: 0.9em;
+  color: var(--color-santorini-amber);
+}
+
+.term-prose a {
+  color: var(--color-santorini-blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.term-prose a:hover {
+  color: var(--color-santorini-orange);
 }

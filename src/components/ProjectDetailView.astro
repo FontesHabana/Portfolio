@@ -1,0 +1,301 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import Layout from '../layouts/Layout.astro';
+import TerminalCommand from './TerminalCommand.astro';
+import { type Lang } from '../i18n/ui';
+import { getLocalizedPath, useTranslations } from '../i18n/utils';
+
+interface NeighborProject {
+  slug: string;
+  title: string;
+}
+
+interface Props {
+  lang: Lang;
+  project: CollectionEntry<'projects'>;
+  prevProject?: NeighborProject | null;
+  nextProject?: NeighborProject | null;
+}
+
+const { lang, project, prevProject, nextProject } = Astro.props;
+const t = useTranslations(lang);
+
+const cleanSlug = project.slug.split('/').pop() ?? project.slug;
+const { title, subtitle, tech, github, deploy, gallery, main } = project.data;
+const { Content } = await project.render();
+const homeProjectsUrl = `${getLocalizedPath('/', lang)}#projects`;
+---
+
+<Layout
+  lang={lang}
+  title={title}
+  description={subtitle}
+  cwd={`~/projects/${cleanSlug.toLowerCase()}`}
+  showReplay={false}
+>
+  <!-- Top Breadcrumb Bar -->
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-3 text-xs">
+    <a
+      href={homeProjectsUrl}
+      class="inline-flex items-center gap-2 rounded-lg border border-aegean-border bg-aegean-surface/60 px-3 py-1.5 text-santorini-blue hover:border-santorini-orange/60 hover:text-santorini-orange transition-colors"
+    >
+      <span aria-hidden="true">←</span>
+      <span>{t('backToHome')}</span>
+    </a>
+
+    <div class="flex items-center gap-2 text-slate-muted">
+      {prevProject && (
+        <a
+          href={getLocalizedPath(`/projects/${prevProject.slug}`, lang)}
+          class="rounded-md border border-aegean-border px-2.5 py-1 hover:border-aegean-border-hi hover:text-slate-ink transition-colors"
+        >
+          ← {prevProject.title}
+        </a>
+      )}
+      {nextProject && (
+        <a
+          href={getLocalizedPath(`/projects/${nextProject.slug}`, lang)}
+          class="rounded-md border border-aegean-border px-2.5 py-1 hover:border-aegean-border-hi hover:text-slate-ink transition-colors"
+        >
+          {nextProject.title} →
+        </a>
+      )}
+    </div>
+  </div>
+
+  <!-- 1. README.md -->
+  <section id="overview">
+    <TerminalCommand command="cat README.md" />
+
+    <div class="rounded-xl border border-aegean-border bg-aegean-surface/40 p-5 sm:p-7">
+      <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-ink">
+              {title}
+            </h1>
+            {main && (
+              <span class="inline-flex items-center gap-1 rounded border border-santorini-orange/45 bg-santorini-orange/15 px-2 py-0.5 text-[11px] font-medium text-santorini-amber">
+                ★ {t('featuredBadge')}
+              </span>
+            )}
+          </div>
+          <p class="mt-2 text-xs sm:text-sm text-santorini-sky/95">
+            {subtitle}
+          </p>
+        </div>
+      </div>
+
+      <!-- Tech Flags -->
+      <div class="flex flex-wrap items-center gap-2 my-5 pt-4 border-t border-aegean-border/75">
+        <span class="text-[11px] text-slate-muted mr-1">{t('projectStack')}:</span>
+        {tech.map((item) => (
+          <span class="rounded border border-aegean-border bg-aegean-window/90 px-2.5 py-0.5 text-[11px] uppercase tracking-wider text-santorini-amber">
+            {item.trim()}
+          </span>
+        ))}
+      </div>
+
+      <!-- Markdown Description -->
+      <div class="term-prose text-xs sm:text-sm">
+        <Content />
+      </div>
+
+      <!-- External Links -->
+      {(deploy || github) && (
+        <div class="mt-6 pt-5 border-t border-aegean-border/75 flex flex-wrap items-center gap-3 text-xs">
+          {deploy && (
+            <a
+              href={deploy}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 rounded-lg border border-santorini-orange/70 bg-santorini-orange/15 px-4 py-2 font-medium text-santorini-amber hover:bg-santorini-orange/25 hover:border-santorini-orange transition-colors"
+            >
+              <span>{t('liveDemo')}</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          )}
+          {github && (
+            <a
+              href={github}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 rounded-lg border border-santorini-blue/50 bg-santorini-blue/10 px-4 py-2 font-medium text-santorini-sky hover:bg-santorini-blue/20 hover:border-santorini-blue transition-colors"
+            >
+              <span>{t('sourceCode')}</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+  </section>
+
+  {gallery && gallery.length > 0 && (
+    <>
+      <hr class="term-rule" />
+
+      <!-- 2. Gallery with Native Modal Lightbox -->
+      <section id="gallery">
+        <TerminalCommand command="ls -la gallery/" comment={`# ${t('projectGalleryHint')}`} />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {gallery.map((src, idx) => {
+            const filename = src.split('/').pop() ?? `capture-0${idx + 1}.webp`;
+            return (
+              <button
+                type="button"
+                data-lightbox-trigger
+                data-index={idx}
+                class="group text-left overflow-hidden rounded-xl border border-aegean-border bg-aegean-surface/45 hover:border-santorini-orange/60 transition-all cursor-zoom-in focus-visible:outline-2 focus-visible:outline-santorini-orange"
+              >
+                <div class="flex items-center justify-between border-b border-aegean-border/75 bg-aegean-surface/80 px-3 py-1.5 text-[11px] text-slate-muted">
+                  <span class="truncate">{filename}</span>
+                  <span class="text-santorini-blue group-hover:text-santorini-orange transition-colors">
+                    [{String(idx + 1).padStart(2, '0')}/{String(gallery.length).padStart(2, '0')}]
+                  </span>
+                </div>
+                <div class="aspect-[16/10] overflow-hidden bg-aegean-canvas">
+                  <img
+                    src={src}
+                    alt={`${title} — ${filename}`}
+                    loading="lazy"
+                    decoding="async"
+                    class="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]"
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <!-- Native <dialog> Lightbox (per Modern Web Guidance: closedby="any", showModal(), native Esc & focus return) -->
+      <dialog
+        id="gallery-lightbox"
+        closedby="any"
+        aria-label={`${title} ${t('projectGallery')}`}
+        class="m-auto w-[min(94vw,1040px)] max-h-[92dvh] rounded-2xl border border-aegean-border-hi bg-aegean-window/98 p-0 text-slate-ink shadow-2xl shadow-black/80"
+      >
+        <div class="flex flex-col max-h-[92dvh]">
+          <div class="flex items-center justify-between gap-3 border-b border-aegean-border bg-aegean-surface px-4 py-2.5 text-xs">
+            <span id="lightbox-caption" class="truncate text-slate-body">
+              {title}
+            </span>
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                id="lightbox-prev"
+                type="button"
+                class="rounded border border-aegean-border px-2.5 py-1 text-slate-body hover:border-santorini-blue hover:text-santorini-blue transition-colors cursor-pointer"
+              >
+                ← {t('prevProject')}
+              </button>
+              <button
+                id="lightbox-next"
+                type="button"
+                class="rounded border border-aegean-border px-2.5 py-1 text-slate-body hover:border-santorini-blue hover:text-santorini-blue transition-colors cursor-pointer"
+              >
+                {t('nextProject')} →
+              </button>
+              <form method="dialog">
+                <button
+                  type="submit"
+                  autofocus
+                  class="rounded border border-santorini-orange/50 bg-santorini-orange/15 px-2.5 py-1 text-santorini-amber hover:bg-santorini-orange/25 transition-colors cursor-pointer"
+                >
+                  {t('closeLightbox')} [esc]
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-center overflow-auto bg-aegean-void/80 p-3 sm:p-5">
+            <img
+              id="lightbox-img"
+              src={gallery[0]}
+              alt={title}
+              class="max-h-[78dvh] w-auto rounded-lg border border-aegean-border object-contain"
+            />
+          </div>
+        </div>
+      </dialog>
+    </>
+  )}
+</Layout>
+
+<script is:inline define:vars={{ gallery, title }}>
+  (() => {
+    function initGalleryLightbox() {
+      const dialog = document.getElementById('gallery-lightbox');
+      const imgEl = document.getElementById('lightbox-img');
+      const captionEl = document.getElementById('lightbox-caption');
+      const prevBtn = document.getElementById('lightbox-prev');
+      const nextBtn = document.getElementById('lightbox-next');
+      if (!dialog || !imgEl || !Array.isArray(gallery) || gallery.length === 0) return;
+
+      let currentIndex = 0;
+
+      function renderSlide(index) {
+        currentIndex = (index + gallery.length) % gallery.length;
+        const src = gallery[currentIndex];
+        const filename = src.split('/').pop() || `capture-${currentIndex + 1}`;
+        imgEl.src = src;
+        imgEl.alt = `${title} — ${filename}`;
+        if (captionEl) {
+          captionEl.textContent = `${title} / ${filename} [${currentIndex + 1}/${gallery.length}]`;
+        }
+      }
+
+      document.querySelectorAll('[data-lightbox-trigger]').forEach((btn) => {
+        if (btn.dataset.bound) return;
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-index') || '0');
+          renderSlide(idx);
+          dialog.showModal();
+        });
+      });
+
+      if (prevBtn && !prevBtn.dataset.bound) {
+        prevBtn.dataset.bound = '1';
+        prevBtn.addEventListener('click', () => renderSlide(currentIndex - 1));
+      }
+
+      if (nextBtn && !nextBtn.dataset.bound) {
+        nextBtn.dataset.bound = '1';
+        nextBtn.addEventListener('click', () => renderSlide(currentIndex + 1));
+      }
+
+      if (!dialog.dataset.bound) {
+        dialog.dataset.bound = '1';
+
+        dialog.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            renderSlide(currentIndex - 1);
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            renderSlide(currentIndex + 1);
+          }
+        });
+
+        // Light-dismiss fallback for browsers without native closedby="any" support (Safari)
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+          const isOutside = (e) => {
+            const r = dialog.getBoundingClientRect();
+            return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+          };
+          let pressedOutside = false;
+          dialog.addEventListener('pointerdown', (e) => {
+            pressedOutside = isOutside(e);
+          });
+          dialog.addEventListener('pointerup', (e) => {
+            if (pressedOutside && isOutside(e)) dialog.close();
+          });
+        }
+      }
+    }
+
+    document.addEventListener('astro:page-load', initGalleryLightbox);
+  })();
+</script>

@@ -1,0 +1,760 @@
+---
+import { getCollection } from 'astro:content';
+import Layout from '../layouts/Layout.astro';
+import TerminalCommand from './TerminalCommand.astro';
+import InteractiveShell from './InteractiveShell.astro';
+import { profile } from '../data/profile';
+import { fetchSubstackPosts } from '../lib/substack';
+import { type Lang } from '../i18n/ui';
+import { getLocalizedPath, useTranslations } from '../i18n/utils';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+
+// Projects sorted deterministically by order field (primary 6 first, then expandable 4)
+const rawProjects = await getCollection('projects', ({ id }) => id.startsWith(`${lang}/`));
+const projects = rawProjects
+  .map((entry) => {
+    const slug = entry.slug.split('/').pop() ?? entry.slug;
+    const normalizedTech = entry.data.tech.map((item) => item.trim());
+    return {
+      slug,
+      url: getLocalizedPath(`/projects/${slug}`, lang),
+      title: entry.data.title,
+      subtitle: entry.data.subtitle,
+      deploy: entry.data.deploy ?? null,
+      github: entry.data.github ?? null,
+      tech: normalizedTech,
+      techKeys: normalizedTech.map((item) => item.toLowerCase()),
+      featured: entry.data.main,
+      order: entry.data.order,
+      hasGallery: entry.data.gallery.length > 0,
+    };
+  })
+  .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+
+const primaryCount = projects.filter((p) => p.featured).length;
+const extraCount = projects.length - primaryCount;
+
+// Collect clean, high-signal filter flags for technologies present across all projects
+const techCounts = new Map<string, { label: string; count: number }>();
+for (const p of projects) {
+  for (const raw of p.tech) {
+    const key = raw.toLowerCase();
+    const displayMap: Record<string, string> = {
+      'python': 'python',
+      'c': 'c',
+      'c#': 'c#',
+      'javascript': 'js',
+      'js': 'js',
+      'tailwindcss': 'tailwind',
+      'logisim': 'logisim',
+      'react': 'react',
+    };
+    if (!(key in displayMap)) continue;
+    const normalizedKey = displayMap[key];
+    const existing = techCounts.get(normalizedKey);
+    if (existing) {
+      existing.count++;
+    } else {
+      techCounts.set(normalizedKey, { label: normalizedKey, count: 1 });
+    }
+  }
+}
+const techFilters = Array.from(techCounts.entries())
+  .sort((a, b) => b[1].count - a[1].count)
+  .slice(0, 5)
+  .map(([key, info]) => ({ key, label: `--${info.label}` }));
+
+// Work & Studies sorted deterministically by order field
+const workEntries = (await getCollection('work', ({ id }) => id.startsWith(`${lang}/`)))
+  .sort((a, b) => a.data.order - b.data.order);
+const renderedWork = await Promise.all(
+  workEntries.map(async (entry) => ({
+    ...entry,
+    rendered: await entry.render(),
+  }))
+);
+
+const studyEntries = (await getCollection('studies', ({ id }) => id.startsWith(`${lang}/`)))
+  .sort((a, b) => a.data.order - b.data.order);
+const renderedStudies = await Promise.all(
+  studyEntries.map(async (entry) => ({
+    ...entry,
+    rendered: await entry.render(),
+  }))
+);
+
+// Substack RSS feed (build-time fetch with safe fallback)
+const substackFeed = await fetchSubstackPosts(
+  profile.substack.rssUrl,
+  lang,
+  profile.substack.maxPosts
+);
+
+const neofetchRows = [
+  { key: 'role', value: t('role'), accent: false },
+  { key: 'edu', value: t('universityValue'), accent: false },
+  { key: 'location', value: t('locationValue'), accent: false },
+  { key: 'langs', value: t('languagesValue'), accent: false },
+  { key: 'status', value: t('statusValue'), accent: true },
+];
+---
+
+<Layout lang={lang} cwd="~" showReplay={true}>
+  <!-- Top Session Banner -->
+  <p class="mb-6 text-xs sm:text-[13px] text-slate-muted select-none">
+    {t('bannerComment')}
+  </p>
+
+  <!-- 1. WHOAMI (Neofetch Style — without color swatches) -->
+  <section id="whoami" class="term-block scroll-mt-24" data-term-state="done">
+    <TerminalCommand command="whoami" />
+
+    <div class="term-output">
+      <div class="grid grid-cols-1 md:grid-cols-[190px_1fr] gap-6 sm:gap-8 items-start">
+        <!-- Neofetch Portrait Frame -->
+        <div class="mx-auto md:mx-0 w-44 sm:w-48 md:w-full shrink-0">
+          <div class="overflow-hidden rounded-xl border border-aegean-border bg-aegean-surface/60">
+            <div class="flex items-center justify-between border-b border-aegean-border bg-aegean-surface px-2.5 py-1.5 text-[10px] text-slate-muted">
+              <span>yo.webp</span>
+              <span class="text-slate-muted">1:1</span>
+            </div>
+            <div class="relative aspect-square overflow-hidden bg-aegean-canvas">
+              <img
+                src={profile.avatar}
+                alt={profile.name}
+                width="400"
+                height="400"
+                loading="eager"
+                fetchpriority="high"
+                class="h-full w-full object-cover transition-transform duration-500 hover:scale-[1.03]"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Neofetch Specs + Bio -->
+        <div class="min-w-0">
+          <div class="mb-3.5">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-ink">
+              <span class="text-santorini-blue">{profile.terminal.user}</span><span class="text-slate-muted">@</span><span class="text-santorini-orange">{profile.terminal.host}</span>
+              <span class="ml-2 text-sm sm:text-base font-normal text-slate-muted">— {profile.name}</span>
+            </h1>
+            <div class="mt-2 h-px w-44 bg-aegean-border-hi"></div>
+          </div>
+
+          <dl class="space-y-1.5 text-xs sm:text-[13px] mb-5">
+            {neofetchRows.map((row) => (
+              <div class="flex flex-col sm:flex-row sm:gap-2">
+                <dt class="text-santorini-blue font-medium sm:w-24 shrink-0">{row.key}:</dt>
+                <dd class={row.accent ? 'text-santorini-online font-medium' : 'text-slate-body'}>
+                  {row.accent && <span class="mr-1.5 inline-block size-1.5 rounded-full bg-santorini-online align-middle"></span>}
+                  {row.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          <div class="space-y-3 text-xs sm:text-[13.5px] leading-relaxed text-slate-body mb-6">
+            <p>{t('bioParagraph1')}</p>
+            <p>{t('bioParagraph2')}</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5 text-xs">
+            <a
+              href="#projects"
+              class="inline-flex items-center gap-2 rounded-lg border border-santorini-orange/55 bg-santorini-orange/12 px-3.5 py-2 font-medium text-santorini-amber hover:bg-santorini-orange/20 hover:border-santorini-orange transition-colors"
+            >
+              <span>./projects</span>
+              <span aria-hidden="true">↓</span>
+            </a>
+            <a
+              href={profile.substack.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 rounded-lg border border-santorini-blue/45 bg-santorini-blue/10 px-3.5 py-2 font-medium text-santorini-sky hover:bg-santorini-blue/18 hover:border-santorini-blue transition-colors"
+            >
+              <span>{t('ctaSubstack')}</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+            <a
+              href="#contact"
+              class="inline-flex items-center gap-2 rounded-lg border border-aegean-border bg-aegean-surface/60 px-3.5 py-2 text-slate-body hover:border-aegean-border-hi hover:text-slate-ink transition-colors"
+            >
+              <span>{t('ctaContact')}</span>
+            </a>
+            {profile.cvUrl && (
+              <a
+                href={profile.cvUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 rounded-lg border border-aegean-border bg-aegean-surface/60 px-3.5 py-2 text-slate-body hover:border-aegean-border-hi hover:text-slate-ink transition-colors"
+              >
+                <span>cv.pdf ↗</span>
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="term-rule" />
+
+  <!-- 2. PROJECTS (Stacked Terminal List — 6 primary + expandable "show more") -->
+  <section id="projects" class="term-block scroll-mt-24" data-term-state="done">
+    <TerminalCommand command="ls -la projects/" comment={t('projectsComment')} />
+
+    <div class="term-output">
+      <!-- CLI Flag Filter Bar -->
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('filterAria')}>
+          <button
+            type="button"
+            data-project-filter="all"
+            aria-pressed="true"
+            class="project-filter-btn rounded-md border border-santorini-orange/65 bg-santorini-orange/15 px-2.5 py-1 text-xs font-medium text-santorini-amber transition-colors cursor-pointer"
+          >
+            {t('filterAll')}
+          </button>
+          {techFilters.map((filter) => (
+            <button
+              type="button"
+              data-project-filter={`tech:${filter.key}`}
+              aria-pressed="false"
+              class="project-filter-btn rounded-md border border-aegean-border bg-aegean-surface/50 px-2.5 py-1 text-xs text-slate-body hover:border-aegean-border-hi hover:text-slate-ink transition-colors cursor-pointer"
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+
+        <span id="project-count" class="text-[11px] text-slate-muted tabular-nums">
+          {primaryCount}/{projects.length} {t('projectsShown')}
+        </span>
+      </div>
+
+      <!-- Stacked Terminal Directory Listing -->
+      <div class="rounded-xl border border-aegean-border bg-aegean-surface/25 overflow-hidden">
+        <div id="projects-list" class="divide-y divide-aegean-border/75">
+          {projects.map((project) => {
+            const filterTokens = project.techKeys.map((k) =>
+              k === 'javascript' ? 'js' : k === 'tailwindcss' ? 'tailwind' : k
+            );
+            return (
+              <article
+                data-project-row
+                data-primary={project.featured ? 'true' : 'false'}
+                data-tech={filterTokens.join(',')}
+                class:list={[
+                  'group px-4 py-3.5 sm:px-5 transition-colors hover:bg-aegean-surface/75',
+                  !project.featured && 'hidden',
+                ]}
+              >
+                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-4">
+                  <div class="min-w-0 flex-1">
+                    <!-- Row 1: permissions + title + slug -->
+                    <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                      <span class="hidden md:inline text-[11px] text-slate-muted/65 select-none shrink-0">
+                        drwxr-xr-x
+                      </span>
+                      <a
+                        href={project.url}
+                        class="text-sm sm:text-[15px] font-semibold text-slate-ink group-hover:text-santorini-orange transition-colors"
+                      >
+                        {project.title}
+                      </a>
+                      <span class="text-[11px] text-santorini-blue/80">
+                        ./{project.slug.toLowerCase()}
+                      </span>
+                    </div>
+
+                    <!-- Row 2: subtitle -->
+                    <p class="mt-1 md:pl-[5.45rem] text-xs leading-relaxed text-slate-body">
+                      {project.subtitle}
+                    </p>
+
+                    <!-- Row 3: tech tags -->
+                    <div class="mt-2 md:pl-[5.45rem] flex flex-wrap items-center gap-1.5">
+                      {project.tech.map((tech) => (
+                        <span class="rounded border border-aegean-border bg-aegean-window/85 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-santorini-sky/90">
+                          {tech}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <!-- Right-aligned terminal links -->
+                  <div class="flex items-center gap-3.5 text-xs shrink-0 md:pt-0.5">
+                    {project.deploy && (
+                      <a
+                        href={project.deploy}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-santorini-blue hover:text-santorini-orange transition-colors whitespace-nowrap"
+                      >
+                        {t('liveDemo')} ↗
+                      </a>
+                    )}
+                    {project.github && (
+                      <a
+                        href={project.github}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-slate-muted hover:text-slate-ink transition-colors whitespace-nowrap"
+                      >
+                        {t('sourceCode')} ↗
+                      </a>
+                    )}
+                    <a
+                      href={project.url}
+                      class="inline-flex items-center gap-1 font-medium text-santorini-orange hover:text-santorini-amber transition-colors whitespace-nowrap"
+                    >
+                      <span>{t('openProjectShort')}</span>
+                      <span class="transition-transform group-hover:translate-x-0.5" aria-hidden="true">→</span>
+                    </a>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {extraCount > 0 && (
+          <button
+            id="projects-toggle-more"
+            type="button"
+            aria-expanded="false"
+            data-show-more={`${t('showMoreProjects')} (+${extraCount})`}
+            data-show-less={t('showLessProjects')}
+            class="flex w-full items-center justify-between gap-3 border-t border-aegean-border/80 bg-aegean-surface/45 px-4 sm:px-5 py-3 text-xs text-slate-body hover:bg-aegean-surface/85 hover:text-slate-ink transition-colors cursor-pointer"
+          >
+            <span class="inline-flex items-center gap-2 font-medium">
+              <span id="projects-toggle-caret" class="text-santorini-orange transition-transform">▸</span>
+              <span id="projects-toggle-label">{t('showMoreProjects')} (+{extraCount})</span>
+            </span>
+            <span id="projects-toggle-cmd" class="text-[11px] text-slate-muted">
+              $ ls -a projects/
+            </span>
+          </button>
+        )}
+      </div>
+    </div>
+  </section>
+
+  <hr class="term-rule" />
+
+  <!-- 3. SUBSTACK / WRITING (Automatic RSS Feed) -->
+  <section id="substack" class="term-block scroll-mt-24" data-term-state="done">
+    <TerminalCommand command={`curl -s ${profile.substack.name}.substack.com/feed`} comment={t('writingComment')} />
+
+    <div class="term-output">
+      <div class="rounded-xl border border-aegean-border bg-aegean-surface/35 overflow-hidden">
+        <!-- Substack Header Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-aegean-border/80 bg-aegean-surface/70 px-4 py-3 text-xs">
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex size-2 rounded-full bg-santorini-orange"></span>
+            <span class="font-semibold text-slate-ink">{profile.substack.name}.substack.com</span>
+            <span class="rounded border border-aegean-border bg-aegean-window/85 px-1.5 py-0.5 text-[10px] text-santorini-blue">
+              RSS
+            </span>
+          </div>
+          <a
+            href={profile.substack.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 rounded-md border border-santorini-orange/55 bg-santorini-orange/12 px-3 py-1 text-[11px] font-medium text-santorini-amber hover:bg-santorini-orange/20 hover:border-santorini-orange transition-colors"
+          >
+            <span>{t('substackSubscribe')}</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+
+        <!-- Feed Body -->
+        {substackFeed.posts.length > 0 ? (
+          <ul class="divide-y divide-aegean-border/70">
+            {substackFeed.posts.map((post) => (
+              <li>
+                <a
+                  href={post.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="group block px-4 sm:px-5 py-4 hover:bg-aegean-surface/70 transition-colors"
+                >
+                  <div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 sm:gap-4">
+                    <h3 class="text-sm font-semibold text-slate-ink group-hover:text-santorini-orange transition-colors">
+                      {post.title}
+                    </h3>
+                    {post.formattedDate && (
+                      <time class="text-[11px] text-slate-muted tabular-nums shrink-0">
+                        [{post.formattedDate}]
+                      </time>
+                    )}
+                  </div>
+                  {post.excerpt && (
+                    <p class="mt-1.5 text-xs leading-relaxed text-slate-body line-clamp-2">
+                      {post.excerpt}
+                    </p>
+                  )}
+                  <span class="mt-2 inline-flex items-center gap-1 text-[11px] text-santorini-blue group-hover:text-santorini-amber transition-colors">
+                    {t('substackReadMore')} ↗
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div class="p-5 sm:p-6 space-y-2.5 text-xs sm:text-[13px]">
+            <div class="flex items-center gap-2 text-santorini-amber font-medium">
+              <span class="text-santorini-blue">[200 OK]</span>
+              <span>{t('substackEmptyTitle')}</span>
+              <span class="term-cursor" aria-hidden="true"></span>
+            </div>
+            <p class="leading-relaxed text-slate-body max-w-2xl">
+              {t('substackEmptyBody')}
+            </p>
+            {substackFeed.status === 'offline' && (
+              <p class="text-[11px] text-slate-muted pt-1">
+                # {t('substackOfflineNote')}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  </section>
+
+  <hr class="term-rule" />
+
+  <!-- 4. SOCIALS / OUTREACH (4 live channels, no TikTok) -->
+  <section id="socials" class="term-block scroll-mt-24" data-term-state="done">
+    <TerminalCommand command="cat socials.conf" comment={t('socialsComment')} />
+
+    <div class="term-output grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {profile.socials.map((social) => (
+        <a
+          href={social.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="group flex flex-col justify-between gap-2.5 rounded-xl border border-aegean-border bg-aegean-surface/40 p-4 transition-all hover:border-santorini-blue/55 hover:bg-aegean-surface/75"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-semibold text-slate-ink group-hover:text-santorini-blue transition-colors">
+                  {social.name}
+                </span>
+                <span class="rounded border border-santorini-orange/30 bg-santorini-orange/10 px-1.5 py-0.5 text-[10px] text-santorini-amber">
+                  [{social.tag[lang]}]
+                </span>
+              </div>
+              <p class="mt-0.5 truncate text-xs text-santorini-sky/90">{social.handle}</p>
+            </div>
+            <span class="text-xs text-slate-muted group-hover:text-santorini-orange transition-colors shrink-0">
+              {t('visit')} ↗
+            </span>
+          </div>
+          <p class="text-xs leading-relaxed text-slate-body">
+            {social.role[lang]}
+          </p>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <hr class="term-rule" />
+
+  <!-- 5. TECH STACK (Syntax-Highlighted JSON) -->
+  <section id="stack" class="term-block scroll-mt-24" data-term-state="done">
+    <TerminalCommand command="cat stack.json" comment={t('stackComment')} />
+
+    <div class="term-output rounded-xl border border-aegean-border bg-aegean-surface/35 p-4 sm:p-5 text-xs sm:text-[13px]">
+      <div class="text-slate-muted select-none">{'{'}</div>
+      <div class="pl-3 sm:pl-5 space-y-3 my-2">
+        {[
+          { key: t('stackLanguages'), items: profile.stack.languages },
+          { key: t('stackFrameworks'), items: profile.stack.frameworks },
+          { key: t('stackTools'), items: profile.stack.tools },
+          { key: t('stackFundamentals'), items: profile.stack.fundamentals },
+        ].map((group, idx, arr) => (
+          <div class="flex flex-col sm:flex-row sm:items-baseline gap-1.5 sm:gap-3">
+            <span class="text-santorini-blue shrink-0">"{group.key}":</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-slate-muted">[</span>
+              {group.items.map((item, i) => (
+                <span class="inline-flex items-center">
+                  <span class="rounded bg-aegean-window/90 border border-aegean-border px-2 py-0.5 text-santorini-amber/95">
+                    "{item}"
+                  </span>
+                  {i < group.items.length - 1 && <span class="text-slate-muted ml-0.5">,</span>}
+                </span>
+              ))}
+              <span class="text-slate-muted">]{idx < arr.length - 1 ? ',' : ''}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div class="text-slate-muted select-none">{'}'}</div>
+    </div>
+  </section>
+
+  <hr class="term-rule" />
+
+  <!-- 6. EXPERIENCE (Git Log Style — updated from CV) -->
+  <section id="experience" class="term-block scroll-mt-24" data-term-state="done">
+    <TerminalCommand command="git log --experience" comment={t('experienceComment')} />
+
+    <div class="term-output space-y-6">
+      {renderedWork.map((entry, idx) => {
+        const { company, location, position, startdate, enddate, achivements } = entry.data;
+        const { Content } = entry.rendered;
+        const hash = `e${(idx + 1).toString(16).padStart(2, '0')}a9f4`;
+        return (
+          <article class="relative pl-5 border-l border-aegean-border-hi/80">
+            <span class="absolute -left-[5px] top-1.5 size-2.5 rounded-full bg-santorini-orange ring-4 ring-aegean-window"></span>
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span class="text-[11px] text-santorini-orange/85">commit {hash}</span>
+                <h3 class="text-sm sm:text-[15px] font-semibold text-slate-ink">{position}</h3>
+                <span class="text-xs text-santorini-blue">
+                  @ {company}{location ? ` · ${location}` : ''}
+                </span>
+              </div>
+              <span class="text-[11px] text-slate-muted tabular-nums">
+                {startdate} — {enddate}
+              </span>
+            </div>
+
+            <div class="mt-2.5 text-xs sm:text-[13px] term-prose">
+              <Content />
+            </div>
+
+            {achivements && achivements.length > 0 && (
+              <ul class="mt-3 space-y-1.5 text-xs text-slate-body">
+                {achivements.filter(Boolean).map((item) => (
+                  <li class="flex items-start gap-2">
+                    <span class="text-santorini-orange shrink-0 mt-0.5">▸</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  </section>
+
+  <hr class="term-rule" />
+
+  <!-- 7. EDUCATION (Updated from CV) -->
+  <section id="education" class="term-block scroll-mt-24" data-term-state="done">
+    <TerminalCommand command="cat education.md" comment={t('educationComment')} />
+
+    <div class="term-output space-y-6">
+      {renderedStudies.map((entry) => {
+        const { company, location, level, startdate, enddate, achivements } = entry.data;
+        const { Content } = entry.rendered;
+        return (
+          <article class="relative pl-5 border-l border-aegean-border-hi/80">
+            <span class="absolute -left-[5px] top-1.5 size-2.5 rounded-full bg-santorini-blue ring-4 ring-aegean-window"></span>
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <h3 class="text-sm sm:text-[15px] font-semibold text-slate-ink">{level}</h3>
+                <p class="text-xs text-santorini-blue mt-0.5">
+                  {company}{location ? ` · ${location}` : ''}
+                </p>
+              </div>
+              <span class="text-[11px] text-slate-muted tabular-nums">
+                {startdate} — {enddate}
+              </span>
+            </div>
+
+            <div class="mt-2.5 text-xs sm:text-[13px] term-prose">
+              <Content />
+            </div>
+
+            {achivements && achivements.length > 0 && (
+              <ul class="mt-3 space-y-1.5 text-xs text-slate-body">
+                {achivements.filter(Boolean).map((item) => (
+                  <li class="flex items-start gap-2">
+                    <span class="text-santorini-orange shrink-0 mt-0.5">▸</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  </section>
+
+  <hr class="term-rule" />
+
+  <!-- 8. CONTACT -->
+  <section id="contact" class="term-block scroll-mt-24" data-term-state="done">
+    <TerminalCommand command="./contact.sh" comment={t('contactComment')} />
+
+    <div class="term-output rounded-xl border border-aegean-border bg-aegean-surface/40 p-5 sm:p-6">
+      <p class="text-xs sm:text-sm leading-relaxed text-slate-body max-w-2xl mb-4">
+        {t('contactPitch')}
+      </p>
+      <div class="flex flex-wrap items-center gap-3 text-xs">
+        <a
+          href={`mailto:${profile.email}?subject=${encodeURIComponent(lang === 'es' ? 'Contacto desde tu portfolio' : 'Contact from your portfolio')}`}
+          class="inline-flex items-center gap-2 rounded-lg border border-santorini-orange/60 bg-santorini-orange/12 px-4 py-2 font-medium text-santorini-amber hover:bg-santorini-orange/20 hover:border-santorini-orange transition-colors"
+        >
+          <span>{t('sendEmail')}</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+        <button
+          id="copy-email-btn"
+          type="button"
+          data-email={profile.email}
+          data-copy-label={t('copyEmail')}
+          data-copied-label={t('copiedEmail')}
+          class="inline-flex items-center gap-2 rounded-lg border border-aegean-border bg-aegean-window/90 px-4 py-2 text-slate-ink hover:border-santorini-blue/60 hover:text-santorini-blue transition-colors cursor-pointer"
+        >
+          <span class="text-slate-muted">{profile.email}</span>
+          <span class="text-santorini-blue" data-copy-text>[{t('copyEmail')}]</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <hr class="term-rule" />
+
+  <!-- 9. INTERACTIVE SHELL -->
+  <InteractiveShell
+    lang={lang}
+    projects={projects.map((p) => ({
+      slug: p.slug,
+      title: p.title,
+      subtitle: p.subtitle,
+      url: p.url,
+      featured: p.featured,
+      tech: p.tech,
+    }))}
+    substackCount={substackFeed.posts.length}
+  />
+</Layout>
+
+<script is:inline define:vars={{ shownLabel: t('projectsShown'), totalProjects: projects.length }}>
+  (() => {
+    function initHomeInteractions() {
+      // Project CLI Flag Filters + Expandable "Show More" Toggle
+      const filterBtns = Array.from(document.querySelectorAll('.project-filter-btn'));
+      const rows = Array.from(document.querySelectorAll('[data-project-row]'));
+      const counter = document.getElementById('project-count');
+      const toggleBtn = document.getElementById('projects-toggle-more');
+      const toggleLabel = document.getElementById('projects-toggle-label');
+      const toggleCaret = document.getElementById('projects-toggle-caret');
+      const toggleCmd = document.getElementById('projects-toggle-cmd');
+
+      let activeMode = 'all';
+      let isExpanded = false;
+
+      function applyProjectVisibility() {
+        let visible = 0;
+        rows.forEach((row) => {
+          const isPrimary = row.getAttribute('data-primary') === 'true';
+          const techList = (row.getAttribute('data-tech') || '').split(',');
+          let show = false;
+          if (activeMode === 'all') {
+            show = isExpanded || isPrimary;
+          } else if (activeMode.startsWith('tech:')) {
+            const target = activeMode.slice(5);
+            show = techList.includes(target);
+          }
+          row.classList.toggle('hidden', !show);
+          if (show) visible++;
+        });
+
+        if (counter) {
+          counter.textContent = `${visible}/${totalProjects} ${shownLabel}`;
+        }
+
+        if (toggleBtn) {
+          // Show the expandable button only in default --all view
+          const showToggle = activeMode === 'all';
+          toggleBtn.classList.toggle('hidden', !showToggle);
+          toggleBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+          if (toggleLabel) {
+            toggleLabel.textContent = isExpanded
+              ? toggleBtn.getAttribute('data-show-less') || 'show fewer'
+              : toggleBtn.getAttribute('data-show-more') || 'show more';
+          }
+          if (toggleCaret) {
+            toggleCaret.textContent = isExpanded ? '▾' : '▸';
+          }
+          if (toggleCmd) {
+            toggleCmd.textContent = isExpanded ? '$ ls projects/' : '$ ls -a projects/';
+          }
+        }
+      }
+
+      if (toggleBtn && !toggleBtn.dataset.bound) {
+        toggleBtn.dataset.bound = '1';
+        toggleBtn.addEventListener('click', () => {
+          isExpanded = !isExpanded;
+          applyProjectVisibility();
+        });
+      }
+
+      filterBtns.forEach((btn) => {
+        if (btn.dataset.bound) return;
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', () => {
+          activeMode = btn.getAttribute('data-project-filter') || 'all';
+
+          filterBtns.forEach((b) => {
+            const active = b === btn;
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            b.classList.toggle('border-santorini-orange/65', active);
+            b.classList.toggle('bg-santorini-orange/15', active);
+            b.classList.toggle('text-santorini-amber', active);
+            b.classList.toggle('font-medium', active);
+            b.classList.toggle('border-aegean-border', !active);
+            b.classList.toggle('bg-aegean-surface/50', !active);
+            b.classList.toggle('text-slate-body', !active);
+          });
+
+          applyProjectVisibility();
+        });
+      });
+
+      // Copy Email Button
+      const copyBtn = document.getElementById('copy-email-btn');
+      if (copyBtn && !copyBtn.dataset.bound) {
+        copyBtn.dataset.bound = '1';
+        copyBtn.addEventListener('click', async () => {
+          const email = copyBtn.getAttribute('data-email') || '';
+          const copyText = copyBtn.querySelector('[data-copy-text]');
+          const copyLabel = copyBtn.getAttribute('data-copy-label') || 'copy';
+          const copiedLabel = copyBtn.getAttribute('data-copied-label') || 'copied!';
+          try {
+            await navigator.clipboard.writeText(email);
+            if (copyText) {
+              copyText.textContent = `[${copiedLabel}]`;
+              copyText.classList.remove('text-santorini-blue');
+              copyText.classList.add('text-santorini-online');
+              setTimeout(() => {
+                copyText.textContent = `[${copyLabel}]`;
+                copyText.classList.add('text-santorini-blue');
+                copyText.classList.remove('text-santorini-online');
+              }, 2000);
+            }
+          } catch {}
+        });
+      }
+    }
+
+    document.addEventListener('astro:page-load', initHomeInteractions);
+  })();
+</script>

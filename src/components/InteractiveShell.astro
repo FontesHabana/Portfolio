@@ -1,0 +1,441 @@
+---
+import { profile } from '../data/profile';
+import { type Lang } from '../i18n/ui';
+import { getLocalizedPath, useTranslations } from '../i18n/utils';
+
+interface ShellProject {
+  slug: string;
+  title: string;
+  subtitle: string;
+  url: string;
+  featured: boolean;
+  tech: string[];
+}
+
+interface Props {
+  lang: Lang;
+  projects: ShellProject[];
+  substackCount: number;
+}
+
+const { lang, projects, substackCount } = Astro.props;
+const t = useTranslations(lang);
+
+const shellData = {
+  lang,
+  userHost: `${profile.terminal.user}@${profile.terminal.host}`,
+  email: profile.email,
+  enUrl: '/',
+  esUrl: '/es',
+  homeUrl: getLocalizedPath('/', lang),
+  substackUrl: profile.substack.url,
+  substackCount,
+  socials: profile.socials.map((s) => ({
+    name: s.name,
+    handle: s.handle,
+    url: s.url,
+  })),
+  stack: profile.stack,
+  projects,
+};
+---
+
+<section id="shell" class="term-block scroll-mt-24" data-term-state="done">
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-muted">
+    <span># interactive shell — {t('shellHint')}</span>
+    <div class="flex flex-wrap gap-1.5">
+      {['help', 'ls', 'socials', 'substack', 'theme'].map((cmd) => (
+        <button
+          type="button"
+          data-quick-cmd={cmd}
+          class="rounded border border-aegean-border bg-aegean-surface/60 px-2 py-0.5 text-[11px] text-slate-body hover:border-santorini-orange/60 hover:text-santorini-orange transition-colors cursor-pointer"
+        >
+          {cmd}
+        </button>
+      ))}
+    </div>
+  </div>
+
+  <!-- Shell Output History -->
+  <div
+    id="shell-output"
+    class="space-y-3 mb-3 text-xs sm:text-[13px] leading-relaxed"
+    aria-live="polite"
+  ></div>
+
+  <!-- Live Prompt Input -->
+  <form id="shell-form" class="flex items-center gap-2 text-xs sm:text-sm" autocomplete="off">
+    <label for="shell-input" class="shrink-0 select-none">
+      <span class="text-santorini-blue font-semibold">{profile.terminal.user}@{profile.terminal.host}</span><span class="text-slate-muted">:</span><span class="text-santorini-orange">~</span><span class="text-slate-muted">$</span>
+    </label>
+    <input
+      id="shell-input"
+      type="text"
+      spellcheck="false"
+      autocapitalize="off"
+      autocomplete="off"
+      placeholder={t('shellPlaceholder')}
+      class="w-full bg-transparent text-slate-ink placeholder:text-slate-muted/55 focus:outline-none caret-santorini-orange"
+    />
+  </form>
+</section>
+
+<script is:inline define:vars={{ shellData }}>
+  (() => {
+    function initInteractiveShell() {
+      const form = document.getElementById('shell-form');
+      const input = document.getElementById('shell-input');
+      const output = document.getElementById('shell-output');
+      if (!form || !input || !output || form.dataset.bound) return;
+      form.dataset.bound = '1';
+
+      const history = [];
+      let historyIdx = -1;
+      const isEs = shellData.lang === 'es';
+
+      const commandsList = [
+        'help',
+        'whoami',
+        'ls',
+        'projects',
+        'open',
+        'cat',
+        'substack',
+        'socials',
+        'stack',
+        'contact',
+        'theme',
+        'lang',
+        'replay',
+        'clear',
+      ];
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function appendEntry(cmdText, bodyHtml) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'rounded-lg border border-aegean-border/80 bg-aegean-surface/35 px-3.5 py-2.5';
+        wrapper.innerHTML = `
+          <div class="flex items-center gap-2 text-xs mb-1.5">
+            <span class="text-santorini-blue font-semibold">${escapeHtml(shellData.userHost)}</span><span class="text-slate-muted">:~$</span>
+            <span class="text-santorini-orange">${escapeHtml(cmdText)}</span>
+          </div>
+          <div class="text-slate-body space-y-1">${bodyHtml}</div>
+        `;
+        output.appendChild(wrapper);
+        wrapper.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      function scrollToSection(id) {
+        const el = document.getElementById(id);
+        if (el) {
+          if (typeof window.__revealSection === 'function') {
+            window.__revealSection(id);
+          }
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return true;
+        }
+        return false;
+      }
+
+      function executeCommand(raw) {
+        const trimmed = raw.trim();
+        if (!trimmed) return;
+
+        history.push(trimmed);
+        historyIdx = history.length;
+
+        const parts = trimmed.split(/\s+/);
+        const cmd = parts[0].toLowerCase();
+        const arg = parts.slice(1).join(' ').trim();
+        const argLower = arg.toLowerCase();
+
+        if (cmd === 'clear' || cmd === 'cls') {
+          output.innerHTML = '';
+          return;
+        }
+
+        if (cmd === 'help' || cmd === '?') {
+          const rows = isEs
+            ? [
+                ['whoami', 'resumen del perfil'],
+                ['ls / projects', `listar los ${shellData.projects.length} proyectos`],
+                ['open <proyecto>', 'abrir página de detalle (ej: open huffmanproject)'],
+                ['cat <sección>', 'saltar a stack | socials | substack | experience | education | contact'],
+                ['socials', 'ver enlaces de divulgación y redes'],
+                ['substack', 'ver estado del feed RSS y enlace a Substack'],
+                ['contact', 'copiar email al portapapeles'],
+                ['theme [light]', 'intentar cambiar el tema'],
+                ['lang en|es', 'cambiar idioma del portfolio'],
+                ['replay', 'repetir animaciones de escritura'],
+                ['clear', 'limpiar salida de la shell'],
+              ]
+            : [
+                ['whoami', 'print profile summary'],
+                ['ls / projects', `list all ${shellData.projects.length} projects`],
+                ['open <project>', 'open project detail page (e.g. open huffmanproject)'],
+                ['cat <section>', 'jump to stack | socials | substack | experience | education | contact'],
+                ['socials', 'display outreach & social channels'],
+                ['substack', 'show Substack link & RSS feed status'],
+                ['contact', 'copy email to clipboard'],
+                ['theme [light]', 'attempt to switch theme'],
+                ['lang en|es', 'switch portfolio language'],
+                ['replay', 'replay typing animations'],
+                ['clear', 'clear shell output'],
+              ];
+
+          const html = rows
+            .map(
+              ([c, d]) =>
+                `<div class="flex flex-col sm:flex-row sm:gap-4"><span class="text-santorini-blue sm:w-40 shrink-0">${escapeHtml(c)}</span><span class="text-slate-muted">${escapeHtml(d)}</span></div>`
+            )
+            .join('');
+          appendEntry(trimmed, html);
+          return;
+        }
+
+        if (cmd === 'whoami') {
+          appendEntry(
+            trimmed,
+            isEs
+              ? `<p><span class="text-slate-ink font-medium">Javier Fontes Basabe</span> — Estudiante de Ciencias de la Computación e IA en <span class="text-santorini-blue">Neapolis University Pafos</span> (Beca Completa JetBrains) & Desarrollador de Software en Pafos, Chipre.</p>`
+              : `<p><span class="text-slate-ink font-medium">Javier Fontes Basabe</span> — B.S. Computer Science & AI student at <span class="text-santorini-blue">Neapolis University Pafos</span> (JetBrains Full Scholarship) & Software Developer in Paphos, Cyprus.</p>`
+          );
+          return;
+        }
+
+        if (cmd === 'ls' || cmd === 'projects') {
+          const listHtml = shellData.projects
+            .map((p) => {
+              const star = p.featured ? '<span class="text-santorini-orange">★</span> ' : '  ';
+              return `<div class="flex flex-wrap items-baseline justify-between gap-2">
+                <span>${star}<a href="${escapeHtml(p.url)}" class="text-santorini-blue hover:text-santorini-orange underline underline-offset-2">${escapeHtml(p.slug)}</a> <span class="text-slate-muted">— ${escapeHtml(p.title)}</span></span>
+                <span class="text-[11px] text-slate-muted">[${escapeHtml(p.tech.join(', '))}]</span>
+              </div>`;
+            })
+            .join('');
+          appendEntry(
+            trimmed,
+            `${listHtml}<p class="pt-1.5 text-[11px] text-slate-muted">${
+              isEs ? 'tip: escribe "open <nombre>" para abrir un proyecto.' : 'tip: type "open <name>" to inspect a project.'
+            }</p>`
+          );
+          return;
+        }
+
+        if (cmd === 'open' || cmd === 'cd') {
+          if (!argLower || argLower === '~' || argLower === '..') {
+            scrollToSection('whoami');
+            appendEntry(trimmed, `<span class="text-slate-muted">${isEs ? 'En directorio raíz ~/' : 'At root directory ~/'}</span>`);
+            return;
+          }
+          const cleanTarget = argLower.replace(/^projects\//, '').replace(/\.md$/, '');
+          const match = shellData.projects.find(
+            (p) =>
+              p.slug.toLowerCase() === cleanTarget ||
+              p.title.toLowerCase() === cleanTarget ||
+              p.slug.toLowerCase().includes(cleanTarget) ||
+              p.title.toLowerCase().includes(cleanTarget)
+          );
+          if (match) {
+            appendEntry(
+              trimmed,
+              `<span class="text-santorini-online">→</span> ${isEs ? 'Abriendo' : 'Opening'} <span class="text-slate-ink">${escapeHtml(match.title)}</span>...`
+            );
+            setTimeout(() => {
+              window.location.href = match.url;
+            }, 220);
+            return;
+          }
+          appendEntry(
+            trimmed,
+            `<span class="text-santorini-orange">err:</span> ${
+              isEs
+                ? `proyecto "${escapeHtml(arg)}" no encontrado. Prueba "ls" para ver los disponibles.`
+                : `project "${escapeHtml(arg)}" not found. Try "ls" to list available projects.`
+            }`
+          );
+          return;
+        }
+
+        if (cmd === 'cat') {
+          const sectionMap = {
+            'stack': 'stack',
+            'stack.json': 'stack',
+            'socials': 'socials',
+            'socials.conf': 'socials',
+            'substack': 'substack',
+            'writing': 'substack',
+            'experience': 'experience',
+            'experience.log': 'experience',
+            'education': 'education',
+            'education.md': 'education',
+            'contact': 'contact',
+            'contact.sh': 'contact',
+            'projects': 'projects',
+            'whoami': 'whoami',
+          };
+          const targetId = sectionMap[argLower];
+          if (targetId && scrollToSection(targetId)) {
+            appendEntry(
+              trimmed,
+              `<span class="text-santorini-online">→</span> ${isEs ? 'Saltando a' : 'Jumping to'} <span class="text-santorini-blue">#${escapeHtml(targetId)}</span>`
+            );
+            return;
+          }
+          appendEntry(
+            trimmed,
+            `<span class="text-santorini-orange">err:</span> ${
+              isEs
+                ? 'archivo no encontrado. Prueba: cat stack.json, cat socials.conf, cat education.md'
+                : 'file not found. Try: cat stack.json, cat socials.conf, cat education.md'
+            }`
+          );
+          return;
+        }
+
+        if (cmd === 'socials') {
+          const html = shellData.socials
+            .map(
+              (s) =>
+                `<div><span class="text-slate-ink inline-block w-24">${escapeHtml(s.name)}</span> <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="text-santorini-blue hover:text-santorini-orange underline underline-offset-2">${escapeHtml(s.handle)} ↗</a></div>`
+            )
+            .join('');
+          appendEntry(trimmed, html);
+          return;
+        }
+
+        if (cmd === 'substack' || cmd === 'writing') {
+          appendEntry(
+            trimmed,
+            `<div><span class="text-slate-ink">fonteslog</span> · <a href="${escapeHtml(shellData.substackUrl)}" target="_blank" rel="noopener noreferrer" class="text-santorini-orange hover:underline">${escapeHtml(shellData.substackUrl)} ↗</a></div>
+             <div class="text-slate-muted">${
+               shellData.substackCount > 0
+                 ? `${shellData.substackCount} ${isEs ? 'artículos sincronizados desde RSS.' : 'posts synced from RSS.'}`
+                 : isEs
+                   ? 'RSS conectado — esperando la primera entrega.'
+                   : 'RSS wired — waiting for the first dispatch.'
+             }</div>`
+          );
+          return;
+        }
+
+        if (cmd === 'stack') {
+          scrollToSection('stack');
+          appendEntry(
+            trimmed,
+            `<div><span class="text-santorini-blue">languages:</span> ${escapeHtml(shellData.stack.languages.join(', '))}</div>
+             <div><span class="text-santorini-blue">frameworks:</span> ${escapeHtml(shellData.stack.frameworks.join(', '))}</div>`
+          );
+          return;
+        }
+
+        if (cmd === 'contact' || cmd === 'email') {
+          if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(shellData.email).catch(() => {});
+          }
+          appendEntry(
+            trimmed,
+            `<span class="text-santorini-online">✓</span> <a href="mailto:${escapeHtml(shellData.email)}" class="text-santorini-blue hover:text-santorini-orange underline">${escapeHtml(shellData.email)}</a> <span class="text-slate-muted">(${isEs ? 'copiado al portapapeles' : 'copied to clipboard'})</span>`
+          );
+          return;
+        }
+
+        if (cmd === 'theme' || cmd === 'light' || cmd === 'dark') {
+          if (typeof window.__triggerLightBug === 'function') {
+            window.__triggerLightBug();
+          }
+          appendEntry(
+            trimmed,
+            `<span class="text-santorini-orange font-semibold">err:</span> <span class="text-slate-ink">no, light attracts bugs.</span>`
+          );
+          return;
+        }
+
+        if (cmd === 'lang') {
+          if (argLower === 'es' || argLower === 'en') {
+            const dest = argLower === 'es' ? shellData.esUrl : shellData.enUrl;
+            appendEntry(trimmed, `<span class="text-santorini-online">→</span> switching locale to <span class="text-santorini-orange">${argLower.toUpperCase()}</span>...`);
+            setTimeout(() => {
+              window.location.href = dest;
+            }, 180);
+            return;
+          }
+          appendEntry(trimmed, `<span class="text-slate-muted">usage: lang en | lang es</span>`);
+          return;
+        }
+
+        if (cmd === 'replay') {
+          if (typeof window.__replayTerminal === 'function') {
+            window.__replayTerminal();
+          }
+          return;
+        }
+
+        appendEntry(
+          trimmed,
+          `<span class="text-santorini-orange">zsh: command not found:</span> ${escapeHtml(cmd)}. <span class="text-slate-muted">${
+            isEs ? 'Escribe "help" para ver los comandos disponibles.' : 'Type "help" to see available commands.'
+          }</span>`
+        );
+      }
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = input.value;
+        input.value = '';
+        executeCommand(val);
+      });
+
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (historyIdx > 0) {
+            historyIdx--;
+            input.value = history[historyIdx];
+          }
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (historyIdx < history.length - 1) {
+            historyIdx++;
+            input.value = history[historyIdx];
+          } else {
+            historyIdx = history.length;
+            input.value = '';
+          }
+        } else if (e.key === 'Tab') {
+          e.preventDefault();
+          const val = input.value.trim();
+          if (!val) return;
+          const parts = val.split(/\s+/);
+          if (parts.length === 1) {
+            const found = commandsList.find((c) => c.startsWith(parts[0].toLowerCase()));
+            if (found) input.value = found + (found === 'open' || found === 'cat' || found === 'lang' ? ' ' : '');
+          } else if (parts[0].toLowerCase() === 'open') {
+            const q = parts[1].toLowerCase();
+            const foundProj = shellData.projects.find((p) => p.slug.toLowerCase().startsWith(q));
+            if (foundProj) input.value = `open ${foundProj.slug}`;
+          }
+        }
+      });
+
+      document.querySelectorAll('[data-quick-cmd]').forEach((btn) => {
+        if (btn.dataset.bound) return;
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', () => {
+          const cmd = btn.getAttribute('data-quick-cmd');
+          if (cmd) executeCommand(cmd);
+          input.focus();
+        });
+      });
+    }
+
+    document.addEventListener('astro:page-load', initInteractiveShell);
+  })();
+</script>

@@ -15,6 +15,7 @@ gallery:
     - /assets/bookgle02.webp
     - /assets/bookgle03.webp
 main: false
+order: 9
 link: Bookgle
 ---
 
